@@ -11,3 +11,7 @@ src/__pycache__/
 
 # Local pointer to agent markdown folder (see AGENTS.md)
 agency-agents.path
+
+# Local virtual environment and IDE settings
+.venv/
+.vscode/

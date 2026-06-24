@@ -51,6 +51,7 @@ load_dotenv(PROJECT_ROOT / ".env")
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 SARVAM_API_KEY     = os.getenv("SARVAM_API_KEY")
+RAG_SIDECAR_URL    = os.getenv("RAG_SIDECAR_URL")   # Modal embedding sidecar; if set, skips local BGE-M3
 
 # ---------------------------------------------------------------------------
 # Curriculum enum — enforces valid values at schema validation time.
