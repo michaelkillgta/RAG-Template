@@ -1,7 +1,12 @@
-chromadb
-sentence-transformers
-docling
-python-dotenv
-python-telegram-bot
-pydantic
-supabase
+# Direct dependencies, pinned to a set that installs together on Python 3.12.
+# PyTorch is not pinned here: a plain install resolves the default wheel, and CI
+# forces the CPU build (see .github/workflows/ci.yml) so runners do not pull CUDA.
+chromadb==1.5.9
+sentence-transformers==6.3.0
+docling==2.156.0
+python-dotenv==1.2.4
+python-telegram-bot==22.8
+pydantic==2.14.4
+supabase==2.34.1
+# Imported by src/latex_formatter.py; not pulled in by the packages above.
+matplotlib==3.11.2
