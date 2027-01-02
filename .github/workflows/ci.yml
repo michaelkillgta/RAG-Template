@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [updated-through-agents, "cursor/**"]
+  pull_request:
+    branches: [updated-through-agents]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt mcp numpy httpx python-dotenv pydantic
+      - name: Ruff
+        run: ruff check src/retrieval src/eval src/mcp_tools.py tests run_eval.py mcp_server.py
+      - name: Unit tests
+        run: pytest -q
+        env:
+          TESTBEE_MCP_BACKEND: sample
+          PYTHONHASHSEED: "0"
