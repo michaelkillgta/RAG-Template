@@ -4,7 +4,7 @@
 chromadb==1.5.9
 sentence-transformers==6.3.0
 docling==2.156.0
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 python-telegram-bot==22.8
 pydantic==2.14.4
 supabase==2.34.1
