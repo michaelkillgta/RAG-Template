@@ -76,6 +76,10 @@ PDFs
 | `src/generate.py` | Build prompt + call Sarvam AI API |
 | `src/telegram_bot.py` | Telegram interface, session state, logging |
 | `src/latex_formatter.py` | Math formula rendering for bot output |
+| `src/retrieval/` | Dense BGE-M3, BM25, hybrid RRF, and reranking |
+| `src/eval/` | recall@k, nDCG@k, citation faithfulness |
+| `run_eval.py` | Evaluation CLI for sample and full datasets |
+| `mcp_server.py` | MCP tools: `search_textbook`, `answer_with_citations` |
 
 ---
 

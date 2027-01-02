@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.michaelkillgta/testbee-rag",
+  "title": "TestBee RAG",
+  "description": "Search NCERT/JEE textbook chunks and answer with citations.",
+  "version": "0.1.0",
+  "websiteUrl": "https://github.com/michaelkillgta/RAG-Template",
+  "repository": {
+    "url": "https://github.com/michaelkillgta/RAG-Template",
+    "source": "github"
+  }
+}
