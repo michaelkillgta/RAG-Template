@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [updated-through-agents]
+    branches: [updated-through-agents, "cursor/**"]
   pull_request:
     branches: [updated-through-agents]
 
@@ -25,7 +25,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           printf '%s\n' 'torch==2.15.0+cpu' 'torchvision==0.29.2+cpu' > /tmp/cpu-constraints.txt
-          pip install -r requirements.txt \
+          pip install -r requirements.txt -r requirements-dev.txt \
             -c /tmp/cpu-constraints.txt \
             --extra-index-url https://download.pytorch.org/whl/cpu
           python -c "import torch; v = torch.__version__; assert v.endswith('+cpu'), v; print('torch', v)"
@@ -35,7 +35,7 @@ jobs:
           HF_HUB_OFFLINE: "1"
           TRANSFORMERS_OFFLINE: "1"
           HF_DATASETS_OFFLINE: "1"
-        run: python -m compileall -q src run_ingest.py run_ingest_parallel.py
+        run: python -m compileall -q src run_ingest.py run_ingest_parallel.py run_eval.py mcp_server.py
 
       - name: Import check (no model downloads)
         env:
@@ -54,6 +54,9 @@ jobs:
           from supabase import create_client, Client
           import matplotlib
           matplotlib.use("Agg")
+          import httpx
+          import numpy
+          import mcp
           import sys
           sys.path.insert(0, "src")
           import config
@@ -68,18 +71,19 @@ jobs:
               chromadb.__version__,
               sentence_transformers.__version__,
               pydantic.VERSION,
+              numpy.__version__,
+              httpx.__version__,
           )
           PY
 
-      - name: Run offline tests
+      - name: Ruff
+        run: ruff check src/retrieval src/eval src/mcp_tools.py tests run_eval.py mcp_server.py
+
+      - name: Unit tests
         env:
           HF_HUB_OFFLINE: "1"
           TRANSFORMERS_OFFLINE: "1"
           HF_DATASETS_OFFLINE: "1"
-        run: |
-          if ! find . -path './.git' -prune -o -type f \( -name 'test_*.py' -o -name '*_test.py' \) -print -quit | grep -q .; then
-            echo "No offline test modules found."
-            exit 0
-          fi
-          python -m pip install pytest
-          python -m pytest -q
+          TESTBEE_MCP_BACKEND: sample
+          PYTHONHASHSEED: "0"
+        run: python -m pytest -q

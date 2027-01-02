@@ -79,9 +79,19 @@ TestBee-Rag-Template/
 │   ├── supabase_retrieve.py   # Supabase client and match_chunks RPC wrapper
 │   ├── generate.py            # Context budgeting, prompt building, and Sarvam AI completions
 │   ├── latex_formatter.py     # LaTeX text-to-Unicode and display math matplotlib renderer
-│   └── telegram_bot.py        # Long-polling Telegram bot listener and command handler
+│   ├── telegram_bot.py        # Long-polling Telegram bot listener and command handler
+│   ├── retrieval/             # BM25, dense BGE-M3, hybrid RRF, and reranking
+│   ├── eval/                  # recall@k, nDCG@k, and citation faithfulness metrics
+│   └── mcp_tools.py           # MCP tool implementations (search + cited answers)
+├── eval/
+│   ├── sample/                # Labelled NCERT/JEE-style sample corpus and QA
+│   └── full/                  # Instructions and drop-in files for a full-corpus run
+├── tests/                     # Offline unit tests with mocked external services
 ├── run_ingest.py              # Full/Subject-specific 3-phase ingestion runner
 ├── run_ingest_parallel.py     # Multiprocessing concurrent CPU ingestion runner
+├── run_eval.py                # Retrieval evaluation CLI
+├── mcp_server.py              # Stdio MCP server entrypoint
+├── server.json                # MCP Registry metadata
 ├── supabase_setup.sql         # SQL script to initialize tables, indexes, and RPC functions
 ├── requirements.txt           # Pip dependencies list
 └── README.md                  # Project documentation
@@ -242,3 +252,153 @@ To ensure accurate context retrieval, the student's current chat session must al
 1. **API Keys Protection:** Never commit the `.env` file or hardcode keys. The `.gitignore` is pre-configured to ignore `.env` and `data/` directories.
 2. **Access Control:** Always use the `anon` public key in the client bot (`SUPABASE_KEY`). Utilize the `service_role` key (`SUPABASE_SERVICE_KEY`) strictly in write-only pipelines.
 3. **SQL Policies:** Ensure the `allow_anon_select` and `allow_service_insert` Row Level Security policies remain enabled in production.
+
+---
+
+## 📊 Retrieval Evaluation
+
+The harness compares three retrieval strategies on the same questions:
+
+1. **Dense BGE-M3** — vector search only
+2. **Hybrid BM25 + dense** — Reciprocal Rank Fusion of sparse and dense ranks
+3. **Hybrid + rerank** — hybrid candidates rescored by a lexical reranker (optional BGE cross-encoder)
+
+Metrics:
+
+- `recall@k` — fraction of labelled relevant chunks retrieved in the top *k*
+- `nDCG@k` — graded ranking quality
+- `citation faithfulness@k` — blend of gold-citation recall and answer-token support from the cited passages
+
+### Sample-set results
+
+These numbers are **sample-set only**. They come from `eval/sample/` (16 NCERT/JEE-style questions over 24 original textbook-style passages) using **BGE-M3 dense retrieval**. They are **not** full-corpus production scores. The sample corpus is small, so Recall@5 saturates at 1.000; nDCG is the more informative ranking metric on this set.
+
+| Strategy | Recall@5 | nDCG@5 | Citation faithfulness@5 | Recall@10 | nDCG@10 | Citation faithfulness@10 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Dense BGE-M3 | 1.000 | 0.996 | 0.996 | 1.000 | 0.996 | 0.996 |
+| Hybrid BM25 + dense | 1.000 | 0.996 | 0.996 | 1.000 | 0.996 | 0.996 |
+| Hybrid + rerank | 1.000 | 0.997 | 0.996 | 1.000 | 0.997 | 0.996 |
+
+Reproduce the sample run (BGE-M3 checkpoint required; CPU is allowed with `TESTBEE_ALLOW_CPU_EMBED=1`):
+
+```bash
+python run_eval.py --dataset sample --backend sample --embedder bge-m3
+```
+
+Offline smoke run without the embedding model:
+
+```bash
+python run_eval.py --dataset sample --backend sample --embedder hashed-offline
+```
+
+### Full-run placeholders
+
+Replace these cells only after evaluating the production index. See [eval/full/README.md](eval/full/README.md).
+
+| Strategy | Recall@5 | nDCG@5 | Citation faithfulness@5 | Recall@10 | nDCG@10 | Citation faithfulness@10 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Dense BGE-M3 | — | — | — | — | — | — |
+| Hybrid BM25 + dense | — | — | — | — | — | — |
+| Hybrid + rerank | — | — | — | — | — | — |
+
+```bash
+python run_eval.py --dataset full --backend supabase --embedder bge-m3 --output eval/full/results.json
+```
+
+---
+
+## 🔌 MCP Server
+
+The stdio MCP server exposes the retrieval/RAG pipeline to any MCP client.
+
+**Registry name:** `io.github.michaelkillgta/testbee-rag`  
+**Tools:** `search_textbook`, `answer_with_citations`  
+**Filters:** `grade` (`11` or `12`) and `subject` (`Physics`, `Chemistry`, `Maths`)
+
+<!-- mcp-name: io.github.michaelkillgta/testbee-rag -->
+
+### Setup
+
+```bash
+pip install -r requirements.txt
+```
+
+Optional `.env` values (never commit real secrets):
+
+```env
+TESTBEE_MCP_BACKEND=auto          # auto | sample | supabase | chroma
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_KEY=<anon-public-key>
+SARVAM_API_KEY=<sarvam-key>
+RAG_SIDECAR_URL=                  # optional Modal embedding sidecar
+```
+
+- `auto` uses Supabase when `SUPABASE_URL` and `SUPABASE_KEY` are set; otherwise it serves the bundled sample corpus.
+- If `SARVAM_API_KEY` is missing, `answer_with_citations` returns an extractive fallback built from retrieved passages.
+
+### Run
+
+```bash
+python mcp_server.py
+```
+
+The process speaks MCP over stdio and writes logs to stderr.
+
+### Client configuration
+
+Cursor / Claude Desktop (`mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "testbee-rag": {
+      "command": "python",
+      "args": ["/absolute/path/to/RAG-Template/mcp_server.py"],
+      "env": {
+        "TESTBEE_MCP_BACKEND": "sample"
+      }
+    }
+  }
+}
+```
+
+Live Supabase backend:
+
+```json
+{
+  "mcpServers": {
+    "testbee-rag": {
+      "command": "python",
+      "args": ["/absolute/path/to/RAG-Template/mcp_server.py"],
+      "env": {
+        "TESTBEE_MCP_BACKEND": "supabase",
+        "SUPABASE_URL": "https://<project-ref>.supabase.co",
+        "SUPABASE_KEY": "<anon-public-key>",
+        "SARVAM_API_KEY": "<sarvam-key>"
+      }
+    }
+  }
+}
+```
+
+### MCP Registry
+
+`server.json` is ready for registry metadata. This repository is currently listed from source via `websiteUrl`. After publishing a PyPI package named in `pyproject.toml`, add the matching `packages` entry and the `mcp-name` marker already present in this README.
+
+Validate locally with the official publisher CLI:
+
+```bash
+mcp-publisher validate server.json
+```
+
+---
+
+## 🧪 Tests
+
+Offline unit tests mock Supabase, Sarvam, and live retrieval:
+
+```bash
+pip install -r requirements-dev.txt
+ruff check src/retrieval src/eval src/mcp_tools.py tests run_eval.py mcp_server.py
+pytest -q
+```

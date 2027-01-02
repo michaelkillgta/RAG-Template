@@ -15,3 +15,7 @@ agency-agents.path
 # Local virtual environment and IDE settings
 .venv/
 .vscode/
+.pytest_cache/
+.ruff_cache/
+eval/full/results.json
+eval/sample/results.json
