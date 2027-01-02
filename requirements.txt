@@ -7,7 +7,7 @@ docling==2.156.0
 python-dotenv==1.2.4
 python-telegram-bot==22.8
 pydantic==2.14.4
-supabase==2.34.1
+supabase==2.34.3
 # Imported by src/latex_formatter.py; not pulled in by the packages above.
 matplotlib==3.11.2
 # Added on the default branch for the sidecar client, eval harness, and MCP server.
